@@ -31,3 +31,16 @@ Describe 'Presets' {
         (Invoke-Tool $folder '-Preset Crash -Last 30 -Unit Days' -Real).ExitCode | Should -Be 0
     }
 }
+
+Describe 'Presets on real protected logs' -Tag 'Elevated' {
+    BeforeEach { $script:folder = Initialize-ToolFolder }
+    AfterEach { Clear-ToolFolder $folder }
+
+    It 'exports logons with a CSV copy' {
+        $run = Invoke-Tool $folder '-Preset Logons -Last 1 -Unit Hours -Csv' -Real
+        $run.ExitCode | Should -Be 0
+        $rows = @(Get-ZipText $run.Zips[0].FullName 'Security_Last_1_Hours_Filtered.csv' | ConvertFrom-Csv)
+        $rows.Count | Should -BeGreaterThan 0
+        $rows.Count | Should -Be $run.Summary.Logs[0].Events
+    }
+}
