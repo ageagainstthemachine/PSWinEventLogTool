@@ -321,7 +321,7 @@ function ExportSpecificLogForAllTime
         wevtutil epl System "${PSScriptRoot}\System_All.evtx"
     }
     
-    ElseIf ($selectionmenuselection -eq '2')
+    ElseIf ($selectionmenuselection -eq '3')
     {
         #Export the security log
         wevtutil epl Security "${PSScriptRoot}\Security_All.evtx"
@@ -351,7 +351,7 @@ function ExportSpecificLogForSpecificTime
         wevtutil epl System /q:$systemquery "$systemlogfilename"
     }
     
-    ElseIf ($selectionmenuselection -eq '2' -and $timeframemenuselection -ne '5')
+    ElseIf ($selectionmenuselection -eq '3' -and $timeframemenuselection -ne '5')
     {
         #Export the security log for the specific amount of time
         [String]$securitylogfilename = "${PSScriptRoot}\" + "Security_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
