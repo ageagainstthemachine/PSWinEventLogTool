@@ -203,28 +203,28 @@ function CalculateTimeDiff
     If ($timeframemenuselection -eq '1')
     {
         #Calculate total time differential and then proceed to check options
-        [Int32]$totaltime = 60000 * $howmuchtime
+        [Int64]$totaltime = 60000 * $howmuchtime
         CheckOptionsToProceed
     }
     
     ElseIf ($timeframemenuselection -eq '2')
     {
         #Calculate total time differential and then proceed to check options
-        [Int32]$totaltime = 3600000 * $howmuchtime
+        [Int64]$totaltime = 3600000 * $howmuchtime
         CheckOptionsToProceed
     }
     
     ElseIf ($timeframemenuselection -eq '3')
     {
         #Calculate total time differential and then proceed to check options
-        [Int32]$totaltime = 86400000 * $howmuchtime
+        [Int64]$totaltime = 86400000 * $howmuchtime
         CheckOptionsToProceed
     }
     
     ElseIf ($timeframemenuselection -eq '4')
     {
         #Calculate total time differential and then proceed to check options
-        [Int32]$totaltime = 604800000 * $howmuchtime
+        [Int64]$totaltime = 604800000 * $howmuchtime
         CheckOptionsToProceed
     }
     else 

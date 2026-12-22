@@ -36,6 +36,10 @@ Describe 'Exports' {
         @{ Unit = 2; Amount = 2; Ms = 7200000 }
         @{ Unit = 3; Amount = 3; Ms = 259200000 }
         @{ Unit = 4; Amount = 1; Ms = 604800000 }
+        #These do not fit in an Int32
+        @{ Unit = 3; Amount = 25; Ms = 2160000000 }
+        @{ Unit = 4; Amount = 4; Ms = 2419200000 }
+        @{ Unit = 4; Amount = 520; Ms = 314496000000 }
     ) {
         $run = Invoke-Tool $folder "-param_evt_log 1 -param_time_unit $Unit -param_time_how_much $Amount"
         $run.Calls[0].Contains("<=$Ms]") | Should -BeTrue
