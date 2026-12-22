@@ -7,6 +7,7 @@ Describe 'Exports' {
     It 'exports <Log> for the last 15 minutes' -ForEach @(
         @{ Choice = 1; Log = 'Application' }
         @{ Choice = 2; Log = 'System' }
+        @{ Choice = 3; Log = 'Security' }
     ) {
         $run = Invoke-Tool $folder "-param_evt_log $Choice -param_time_unit 1 -param_time_how_much 15"
         $run.Calls.Count | Should -Be 1
@@ -19,6 +20,7 @@ Describe 'Exports' {
     It 'exports <Log> for all time' -ForEach @(
         @{ Choice = 1; Log = 'Application' }
         @{ Choice = 2; Log = 'System' }
+        @{ Choice = 3; Log = 'Security' }
     ) {
         $run = Invoke-Tool $folder "-param_evt_log $Choice -param_time_unit 5"
         $run.Entries | Should -Be @("${Log}_All.evtx")
