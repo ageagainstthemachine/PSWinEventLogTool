@@ -20,7 +20,7 @@ Describe 'Input handling' {
     }
 
     It 'asks again until the amount is a whole number of 1 or more' {
-        $run = Invoke-Tool $folder -Answers '1', '1', '', '0', '-5', 'abc', '10'
+        $run = Invoke-Tool $folder -Answers '1', '1', '', '0', '-5', 'abc', '10', '1'
         $run.ExitCode | Should -Be 0
         $run.Entries | Should -Be @('Application_Last_10_Minutes.evtx')
     }

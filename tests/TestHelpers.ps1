@@ -114,3 +114,14 @@ function Get-ZipEntryName
     $zip = [IO.Compression.ZipFile]::OpenRead($Path)
     try { $zip.Entries | ForEach-Object { $_.FullName } | Sort-Object } finally { $zip.Dispose() }
 }
+
+#Get one function out of the script, to test it directly
+function Get-ToolFunction
+{
+    param ([string] $Name)
+    $source = Join-Path (Split-Path -Parent $PSScriptRoot) 'PSWinEventLogTool.ps1'
+    $ast = [Management.Automation.Language.Parser]::ParseFile($source, [ref] $null, [ref] $null)
+    $functions = $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)
+    $found = $functions | Where-Object { $_.Name -eq $Name }
+    [scriptblock]::Create($found.Extent.Text)
+}
