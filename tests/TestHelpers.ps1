@@ -34,7 +34,7 @@ function Invoke-Tool
     }
     else
     {
-        (Get-Content $source) -replace '^#Requires -RunAsAdministrator', '' | Set-Content $script
+        Copy-Item $source $script
         $quote = { param($items) '@(' + ((@($items) | Where-Object { $_ -ne $null } | ForEach-Object { "'$_'" }) -join ',') + ')' }
         $body = @"
 `$global:answers = New-Object System.Collections.Queue
@@ -63,6 +63,8 @@ exit `$LASTEXITCODE
     }
     Set-Content $driver $body
 
+    #The tool may write to stderr. That is output to check, not a reason to stop.
+    $ErrorActionPreference = 'Continue'
     $engine = (Get-Process -Id $PID).Path
     $output = & $engine -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $driver 2>&1 | ForEach-Object { "$_" }
     $exitCode = $LASTEXITCODE

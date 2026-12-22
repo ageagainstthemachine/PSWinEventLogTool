@@ -21,7 +21,7 @@ Describe 'Export safety' {
 
     It 'fails without an archive when an export fails' {
         $run = Invoke-Tool $folder '-param_evt_log 4 -param_time_unit 5' -FailLog 'Security'
-        $run.ExitCode | Should -Be 1
+        $run.ExitCode | Should -Be 2
         $run.Output | Should -Match 'Could not export the Security log'
         $run.Output | Should -Not -Match 'Complete!'
         $run.Zips.Count | Should -Be 0
@@ -29,8 +29,10 @@ Describe 'Export safety' {
     }
 
     It 'keeps the exported logs when compression fails' {
-        $run = Invoke-Tool $folder '-param_evt_log 1 -param_time_unit 5' -Setup 'function global:Compress-Archive { throw "disk full" }'
-        $run.ExitCode | Should -Be 1
+        #An export that is still locked cannot be zipped
+        $lock = 'function global:Out-Host { process { } end { $global:lock = [IO.File]::Open((Get-ChildItem "' + $folder + '" -Recurse -Filter Application_All.evtx).FullName, "Open", "ReadWrite", "None") } }'
+        $run = Invoke-Tool $folder '-param_evt_log 1 -param_time_unit 5' -Setup $lock
+        $run.ExitCode | Should -Be 3
         $run.Output | Should -Match 'Could not create the archive'
         @(Get-ChildItem $folder -Recurse -Filter 'Application_All.evtx').Count | Should -Be 1
     }
