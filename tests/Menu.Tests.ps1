@@ -2,7 +2,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
 
 Describe 'Menus' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'exports a preset' {
         $run = Invoke-Tool $folder -Answers '5', '2', '3', '7', '1'

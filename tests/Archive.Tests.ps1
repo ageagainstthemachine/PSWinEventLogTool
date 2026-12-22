@@ -2,7 +2,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
 
 Describe 'ContinueOnError' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'archives the logs that worked and returns 4' {
         $run = Invoke-Tool $folder '-LogName All -ContinueOnError' -FailLog 'Security'
@@ -36,7 +36,7 @@ Describe 'ContinueOnError' {
 
 Describe 'Archive name and summary' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'only includes the computer name when asked' {
         $run = Invoke-Tool $folder '-LogName System -IncludeComputerName'

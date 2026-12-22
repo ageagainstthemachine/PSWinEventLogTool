@@ -8,6 +8,17 @@ function Initialize-ToolFolder
     $folder
 }
 
+#Windows can hold a file open for a moment after it was used, so try for up to 10 seconds
+function Clear-ToolFolder
+{
+    param ([string] $Folder)
+    for ($attempt = 1; $attempt -le 20; $attempt++)
+    {
+        try { Remove-Item -LiteralPath $Folder -Recurse -Force -ErrorAction Stop; return }
+        catch { if ($attempt -eq 20) { throw }; Start-Sleep -Milliseconds 500 }
+    }
+}
+
 function Invoke-Tool
 {
     param (

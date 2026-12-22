@@ -2,7 +2,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
 
 Describe 'CSV copies' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'has one row for each event of a real log' {
         $run = Invoke-Tool $folder '-LogName Application -Last 30 -Unit Days -Level Critical,Error -Csv' -Real

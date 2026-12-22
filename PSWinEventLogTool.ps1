@@ -380,6 +380,22 @@ function Get-Summary ($Selection, [string] $Query, [datetime] $Time, $Records)
     }
 }
 
+#Delete the working folder. Another program, such as a virus scanner, may briefly hold a file open, so try
+#a few times. A leftover folder is worth a warning, but it does not make the export a failure.
+function Clear-ExportFolder ([string] $Folder)
+{
+    for ($attempt = 1; $attempt -le 5; $attempt++)
+    {
+        try
+        {
+            Remove-Item -LiteralPath $Folder -Recurse -Force
+            return
+        }
+        catch { Start-Sleep -Milliseconds 300 }
+    }
+    Write-Host "WARNING: Could not delete the temporary folder $Folder. It contains exported logs, so please delete it yourself." -ForegroundColor Yellow
+}
+
 #Export every selected log into a new folder, zip that folder, and return the archive's path
 function Export-Selection ($Selection)
 {
@@ -430,7 +446,7 @@ function Export-Selection ($Selection)
         #The events are still in Windows, so don't leave a partial export behind
         if (-not $ContinueOnError)
         {
-            Remove-Item -LiteralPath $folder -Recurse -Force
+            Clear-ExportFolder $folder
             Exit-WithError "$problem No archive was created." 2
         }
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
@@ -441,7 +457,7 @@ function Export-Selection ($Selection)
     }
     if ($failed.Count -eq @($Selection.Logs).Count)
     {
-        Remove-Item -LiteralPath $folder -Recurse -Force
+        Clear-ExportFolder $folder
         Exit-WithError 'None of the logs could be exported. No archive was created.' 2
     }
 
@@ -461,7 +477,7 @@ function Export-Selection ($Selection)
     }
 
     #Only clean up once the archive exists
-    Remove-Item -LiteralPath $folder -Recurse -Force
+    Clear-ExportFolder $folder
     if ($missing)
     {
         Write-Host "Archive created, but WITHOUT: $($missing -join ', ')" -ForegroundColor Yellow
