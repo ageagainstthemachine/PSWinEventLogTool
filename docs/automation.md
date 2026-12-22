@@ -8,8 +8,9 @@ With any selection parameter, the script never opens a menu. Invalid input fails
 |---|---|---|
 | 0 | Success | The archive |
 | 1 | Invalid input, or a setup problem such as an output folder that can't be created | None |
-| 2 | A log could not be exported | None. If one of several logs fails, no archive is created. |
+| 2 | A log could not be exported | None. If one of several logs fails, no archive is created, unless you use `-ContinueOnError`. |
 | 3 | The archive could not be created | The exported logs. The error message says where. |
+| 4 | With `-ContinueOnError`: some logs could not be exported | An archive with the others. `Export_Summary.json` in it says what failed and why. |
 
 ## From another PowerShell script
 
@@ -19,6 +20,13 @@ The script returns the archive's full path:
 $archive = .\PSWinEventLogTool.ps1 -LogName System -Last 1 -Unit Days -OutputPath D:\Exports
 if ($LASTEXITCODE -ne 0) { throw "Event log export failed with exit code $LASTEXITCODE" }
 Copy-Item $archive \\server\share
+```
+
+To accept a partial result, add `-ContinueOnError` and treat exit code 4 as usable too:
+
+```powershell
+$archive = .\PSWinEventLogTool.ps1 -LogName All -Last 2 -Unit Hours -ContinueOnError -IncludeComputerName
+if (0, 4 -notcontains $LASTEXITCODE) { throw "Event log export failed with exit code $LASTEXITCODE" }
 ```
 
 ## From a command prompt or other tools

@@ -9,9 +9,10 @@ Everything is exported with wevtutil, which is built into Windows.
 The Security log, and some others, can only be exported from an elevated PowerShell.
 
 The archive is named Windows_Event_Log_Export_<timestamp>.zip and its path is written to the pipeline.
+It includes Export_Summary.json, which describes the machine, the selection and each exported log.
 
 Exit codes: 0 = success, 1 = invalid input or setup problem, 2 = a log could not be exported,
-3 = the archive could not be created.
+3 = the archive could not be created, 4 = the archive was created but some logs are missing from it.
 
 .PARAMETER LogName
 One or more logs to export, such as Security or "Microsoft-Windows-PowerShell/Operational".
@@ -38,6 +39,12 @@ Export only events with these levels: Critical, Error, Warning, Information or V
 .PARAMETER OutputPath
 The folder for the archive. It is created if needed. The default is the folder this script is in.
 
+.PARAMETER ContinueOnError
+If a log cannot be exported, still archive the others. The exit code is then 4.
+
+.PARAMETER IncludeComputerName
+Put the computer's name in the archive's name.
+
 .PARAMETER param_evt_log
 Older numbered form of -LogName: 1 = Application, 2 = System, 3 = Security, 4 = all three.
 
@@ -61,7 +68,7 @@ Export logons and failed logons since a point in time to another folder.
 
 .NOTES
 Author: Julian McConnell
-Version: 1.0.0
+Version: 1.1.0
 License: LGPL-2.1
 
 .LINK
@@ -81,6 +88,8 @@ param (
     [string[]] $EventId,
     [string[]] $Level,
     [string] $OutputPath,
+    [switch] $ContinueOnError,
+    [switch] $IncludeComputerName,
 
     [int] $param_evt_log,
     [int] $param_time_unit,
@@ -198,6 +207,89 @@ function Export-Log ([string] $Name, [string] $Path, [string] $Query)
     $LASTEXITCODE
 }
 
+#Get-FileHash needs PowerShell 4.0. This class also works where Windows only allows FIPS-approved ones.
+function Get-Sha256 ([string] $Path)
+{
+    $sha256 = New-Object System.Security.Cryptography.SHA256CryptoServiceProvider
+    $stream = [IO.File]::OpenRead($Path)
+    try { [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $stream.Dispose(); $sha256.Dispose() }
+}
+
+#Describe one log for the summary file
+function Get-LogRecord ([string] $Name, [string] $Path, [string] $Problem)
+{
+    $record = [ordered] @{ Log = $Name; File = $null; Events = $null; SizeBytes = $null; Sha256 = $null; Error = $null }
+    if ($Problem)
+    {
+        $record.Error = $Problem
+    }
+    else
+    {
+        $record.File = Split-Path -Leaf $Path
+        $record.SizeBytes = (Get-Item -LiteralPath $Path).Length
+        $record.Sha256 = Get-Sha256 $Path
+        #A missing count is no reason to fail the export
+        try
+        {
+            $session = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession
+            $record.Events = $session.GetLogInformation($Path, [Diagnostics.Eventing.Reader.PathType]::FilePath).RecordCount
+        }
+        catch { Write-Verbose "Could not count the events in ${Path}: $($_.Exception.Message)" }
+    }
+    $record
+}
+
+#Describe the whole export, so the archive still makes sense later and on another machine
+function Get-Summary ($Selection, [string] $Query, [datetime] $Time, $Records)
+{
+    #WMI can be broken on a machine in trouble, so don't depend on it
+    $windows = [Environment]::OSVersion.VersionString
+    try
+    {
+        $system = Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15
+        $windows = "$($system.Caption) ($($system.Version))"
+    }
+    catch { Write-Verbose "Could not read the Windows edition: $($_.Exception.Message)" }
+
+    $zone = [TimeZoneInfo]::Local
+    [ordered] @{
+        Tool         = 'https://github.com/ageagainstthemachine/PSWinEventLogTool'
+        ToolVersion  = (Select-String -LiteralPath $PSCommandPath -Pattern '^Version: (.+)$' | Select-Object -First 1).Matches[0].Groups[1].Value
+        ExportedAt   = Format-QueryTime $Time
+        ExportedBy   = "$env:USERDOMAIN\$env:USERNAME"
+        ComputerName = $env:COMPUTERNAME
+        Windows      = $windows
+        TimeZone     = $zone.Id
+        UtcOffset    = $Time.ToString('zzz', $invariant)
+        Selection    = [ordered] @{
+            Last      = $(if ($Selection.Last) { "$($Selection.Last) $($Selection.Unit)" })
+            StartTime = $(if ($Selection.StartTime) { Format-QueryTime $Selection.StartTime })
+            EndTime   = $(if ($Selection.EndTime) { Format-QueryTime $Selection.EndTime })
+            EventIds  = @($Selection.EventIds)
+            Levels    = @($Selection.Levels)
+            Query     = $(if ($Query) { $Query } else { '*' })
+        }
+        Logs         = @($Records)
+    }
+}
+
+#Delete the working folder. Another program, such as a virus scanner, may briefly hold a file open, so try
+#a few times. A leftover folder is worth a warning, but it does not make the export a failure.
+function Clear-ExportFolder ([string] $Folder)
+{
+    for ($attempt = 1; $attempt -le 5; $attempt++)
+    {
+        try
+        {
+            Remove-Item -LiteralPath $Folder -Recurse -Force
+            return
+        }
+        catch { Start-Sleep -Milliseconds 300 }
+    }
+    Write-Host "WARNING: Could not delete the temporary folder $Folder. It contains exported logs, so please delete it yourself." -ForegroundColor Yellow
+}
+
 #Export every selected log into a new folder, zip that folder, and return the archive's path
 function Export-Selection ($Selection)
 {
@@ -206,31 +298,56 @@ function Export-Selection ($Selection)
     catch { Exit-WithError 'This script needs .NET Framework 4.5 or later to create the archive.' }
 
     #A new folder for each run, so files that were already there are never zipped or deleted
-    $folder = Join-Path $Selection.OutputPath ('Windows_Event_Log_Export_' + (Get-Date).ToString('yyyyMMdd-HHmmssfff', $invariant))
+    $time = Get-Date
+    $name = 'Windows_Event_Log_Export_'
+    if ($IncludeComputerName) { $name += "${env:COMPUTERNAME}_" }
+    $folder = Join-Path $Selection.OutputPath ($name + $time.ToString('yyyyMMdd-HHmmssfff', $invariant))
     $archive = "$folder.zip"
     try { $null = New-Item -ItemType Directory -Path $folder }
     catch { Exit-WithError "Could not create the folder ${folder}: $($_.Exception.Message)" }
 
     $query = Get-EventQuery $Selection
     $suffix = Get-FileSuffix $Selection
+    $attempts = @()
+    $failed = @()
     foreach ($log in $Selection.Logs)
     {
         Write-Host "Exporting the $log log..."
         $file = ($log -replace '[\\/:*?"<>|]', '-') + $suffix + '.evtx'
-        $result = Export-Log $log (Join-Path $folder $file) $query
-        if ($result -ne 0)
+        $path = Join-Path $folder $file
+        $result = Export-Log $log $path $query
+        if ($result -eq 0)
         {
-            #The events are still in Windows, so don't leave a partial export behind
-            Remove-Item -LiteralPath $folder -Recurse -Force
-            $hint = ''
-            if ($result -eq 5) { $hint = ' Access was denied: run this from an elevated PowerShell, or use the launcher.' }
-            Exit-WithError "Could not export the $log log (wevtutil exit code $result).$hint No archive was created." 2
+            $attempts += @{ Log = $log; Path = $path; Problem = $null }
+            continue
         }
+
+        $problem = "Could not export the $log log (wevtutil exit code $result)."
+        if ($result -eq 5) { $problem += ' Access was denied: run this from an elevated PowerShell, or use the launcher.' }
+
+        #The events are still in Windows, so don't leave a partial export behind
+        if (-not $ContinueOnError)
+        {
+            Clear-ExportFolder $folder
+            Exit-WithError "$problem No archive was created." 2
+        }
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+        Write-Host "WARNING: $problem" -ForegroundColor Yellow
+        $attempts += @{ Log = $log; Path = $path; Problem = $problem }
+        $failed += $log
+    }
+    if ($failed.Count -eq @($Selection.Logs).Count)
+    {
+        Clear-ExportFolder $folder
+        Exit-WithError 'None of the logs could be exported. No archive was created.' 2
     }
 
     Write-Host 'Compressing log files...'
     try
     {
+        $records = @($attempts | ForEach-Object { Get-LogRecord $_.Log $_.Path $_.Problem })
+        $summary = Get-Summary $Selection $query $time $records
+        $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $folder 'Export_Summary.json') -Encoding UTF8
         [IO.Compression.ZipFile]::CreateFromDirectory($folder, $archive)
     }
     catch
@@ -241,7 +358,13 @@ function Export-Selection ($Selection)
     }
 
     #Only clean up once the archive exists
-    Remove-Item -LiteralPath $folder -Recurse -Force
+    Clear-ExportFolder $folder
+    if ($failed)
+    {
+        Write-Host "Archive created, but WITHOUT these logs: $($failed -join ', ')" -ForegroundColor Yellow
+        $archive
+        exit 4
+    }
     Write-Host 'Complete!'
     $archive
 }

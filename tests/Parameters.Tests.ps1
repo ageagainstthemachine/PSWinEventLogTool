@@ -2,7 +2,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
 
 Describe 'Named parameters' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'builds the query and file name for "<Arguments>"' -ForEach @(
         @{ Arguments = '-LogName Security -Last 2 -Unit Hours'; File = 'Security_Last_2_Hours.evtx'
@@ -74,7 +74,7 @@ Describe 'Named parameters' {
 
 Describe 'Real exports without elevation' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'has a query Windows accepts: "<Arguments>"' -ForEach @(
         @{ Arguments = '-LogName Application -Last 30 -Unit Days -Level Error,Warning,Information -EventId 1000,1001,16384' }

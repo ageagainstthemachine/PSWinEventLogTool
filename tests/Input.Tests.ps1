@@ -2,7 +2,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
 
 Describe 'Input handling' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'rejects "<Arguments>" without opening a menu' -ForEach @(
         @{ Arguments = '-param_evt_log 9 -param_time_unit 1 -param_time_how_much 5' }
@@ -46,7 +46,7 @@ Describe 'Launcher' -Tag 'Elevated' {
         Copy-Item (Join-Path $root 'PSWinEventLogTool.ps1'), (Join-Path $root 'Launch-PSWinEventLogTool.cmd') $folder
         $script:launcher = Join-Path $folder 'Launch-PSWinEventLogTool.cmd'
     }
-    AfterEach { Remove-Item (Split-Path -Parent $folder) -Recurse -Force }
+    AfterEach { Clear-ToolFolder (Split-Path -Parent $folder) }
 
     It 'passes arguments on and returns success' {
         $null = & $launcher -param_evt_log 1 -param_time_unit 2 -param_time_how_much 1

@@ -2,7 +2,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
 
 Describe 'Exports' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'exports <Log> for the last 15 minutes' -ForEach @(
         @{ Choice = 1; Log = 'Application' }
@@ -53,7 +53,7 @@ Describe 'Exports' {
 
 Describe 'Real exports' -Tag 'Elevated' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'exports all logs from this machine' {
         $run = Invoke-Tool $folder '-param_evt_log 4 -param_time_unit 2 -param_time_how_much 1' -Real

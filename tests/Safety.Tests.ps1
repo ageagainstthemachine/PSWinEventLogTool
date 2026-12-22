@@ -2,7 +2,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
 
 Describe 'Export safety' {
     BeforeEach { $script:folder = Initialize-ToolFolder }
-    AfterEach { Remove-Item $folder -Recurse -Force }
+    AfterEach { Clear-ToolFolder $folder }
 
     It 'leaves existing .evtx files alone and out of the archive' {
         Set-Content (Join-Path $folder 'mine.evtx') 'keep me'
@@ -35,6 +35,15 @@ Describe 'Export safety' {
         $run.ExitCode | Should -Be 3
         $run.Output | Should -Match 'Could not create the archive'
         @(Get-ChildItem $folder -Recurse -Filter 'Application_All.evtx').Count | Should -Be 1
+    }
+
+    It 'still succeeds, with a warning, when the temporary folder cannot be deleted' {
+        #Others may read this file, so it can be zipped, but it cannot be deleted
+        $lock = 'function global:Out-Host { process { } end { $global:lock = [IO.File]::Open((Get-ChildItem "' + $folder + '" -Recurse -Filter System_All.evtx).FullName, "Open", "Read", "Read") } }'
+        $run = Invoke-Tool $folder '-LogName System' -Setup $lock
+        $run.ExitCode | Should -Be 0
+        $run.Entries | Should -Be @('System_All.evtx')
+        $run.Output | Should -Match 'Could not delete the temporary folder'
     }
 
     It 'does not wait for wevtutil processes started by other programs' {
