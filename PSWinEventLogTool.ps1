@@ -24,6 +24,9 @@ param ([int] $param_evt_log, $param_time_unit, $param_time_how_much)
 #Let's make a timestamp format
 [String]$timestampformat = $year + $month + $day + '-' + $hour + $minute + $second + $ms
 
+#Everything this run exports goes in this folder, which then becomes the zip
+[String]$exportfolder = "${PSScriptRoot}\Windows_Event_Log_Export_$timestampformat"
+
 #Event log selection menu
 function EventLogSelectionMenu 
 {
@@ -269,116 +272,95 @@ function CheckOptionsToProceed
 
 }
 
+#Stop with an error message and a failing exit code
+function FailScript ([String]$message)
+{
+    Write-Host "ERROR: $message" -ForegroundColor Red
+    exit 1
+}
+
+#Create a new folder for this run, so files that were already here are never zipped or deleted
+function CreateExportFolder
+{
+    New-Item -ItemType Directory -Path $exportfolder -ErrorAction SilentlyContinue | Out-Null
+    If (-not (Test-Path -LiteralPath $exportfolder))
+    {
+        FailScript "Could not create the folder $exportfolder"
+    }
+}
+
+#Export one log into this run's folder, and stop if that fails
+function ExportLog ([String]$logname, [String]$filename, [String]$query)
+{
+    #wevtutil only returns once the export has finished
+    If ($query)
+    {
+        wevtutil epl $logname "/q:$query" "$exportfolder\$filename"
+    }
+    else
+    {
+        wevtutil epl $logname "$exportfolder\$filename"
+    }
+
+    If ($LASTEXITCODE -ne 0)
+    {
+        [int]$exportexitcode = $LASTEXITCODE
+        #The events are still in Windows, so don't leave a partial export behind
+        Remove-Item -LiteralPath $exportfolder -Recurse -Force
+        FailScript "Could not export the $logname log (wevtutil exit code $exportexitcode). No archive was created."
+    }
+}
+
 #Export all logs for all time
 function ExportAllLogsForAllTime
 {
-    #Export all logs for all time
-    wevtutil epl Application "${PSScriptRoot}\Application_All.evtx"
-    wevtutil epl System "${PSScriptRoot}\System_All.evtx"
-    wevtutil epl Security "${PSScriptRoot}\Security_All.evtx"
-
-    #Proceed to check if we're ready to compress
-    ReadyToZip
+    CreateExportFolder
+    ExportLog 'Application' 'Application_All.evtx'
+    ExportLog 'System' 'System_All.evtx'
+    ExportLog 'Security' 'Security_All.evtx'
+    CompressLogs
 }
 
 #Export all logs for a specific timeframe
 function ExportAllLogsForSpecificTime
 {
-    #Export all logs for a specific amount of time
+    [String]$query = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
+    [String]$suffix = "_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
 
-    #Setup file names for the logs
-    [String]$applicationlogfilename = "${PSScriptRoot}\" + "Application_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
-    [String]$systemlogfilename = "${PSScriptRoot}\" + "System_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
-    [String]$securitylogfilename = "${PSScriptRoot}\" + "Security_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
-    
-    #Setup queries for the logs
-    [String]$applicationquery = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
-    [String]$systemquery = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
-    [String]$securityquery = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
+    CreateExportFolder
+    ExportLog 'Application' "Application$suffix" $query
+    ExportLog 'System' "System$suffix" $query
+    ExportLog 'Security' "Security$suffix" $query
+    CompressLogs
+}
 
-    #Export the logs with queries and filenames
-    wevtutil epl Application /q:$applicationquery "$applicationlogfilename"
-    wevtutil epl System /q:$systemquery "$systemlogfilename"
-    wevtutil epl Security /q:$securityquery "$securitylogfilename"
-
-    #Proceed to check if we're ready to compress
-    ReadyToZip
+#Get the name of the selected log
+function GetSelectedLogName
+{
+    If ($selectionmenuselection -eq '1') { 'Application' }
+    ElseIf ($selectionmenuselection -eq '2') { 'System' }
+    ElseIf ($selectionmenuselection -eq '3') { 'Security' }
 }
 
 #Export specific logs for all time
 function ExportSpecificLogForAllTime
 {
-    #Export the specific log for all time
-    If ($selectionmenuselection -eq '1')
-    {
-        #Export the application log
-        wevtutil epl Application "${PSScriptRoot}\Application_All.evtx"
-    }
+    [String]$logname = GetSelectedLogName
 
-    ElseIf ($selectionmenuselection -eq '2')
-    {
-        #Export the system log
-        wevtutil epl System "${PSScriptRoot}\System_All.evtx"
-    }
-    
-    ElseIf ($selectionmenuselection -eq '3')
-    {
-        #Export the security log
-        wevtutil epl Security "${PSScriptRoot}\Security_All.evtx"
-    }
-
-    #Proceed to check if we're ready to compress
-    ReadyToZip
+    CreateExportFolder
+    ExportLog $logname "${logname}_All.evtx"
+    CompressLogs
 }
 
 #Export specific logs for specific time
 function ExportSpecificLogForSpecificTime
 {
-    #Export specific log for a specific amount of time
-    If ($selectionmenuselection -eq '1' -and $timeframemenuselection -ne '5')
-    {
-        #Export the application log for the specific time
-        [String]$applicationlogfilename = "${PSScriptRoot}\" + "Application_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
-        [String]$applicationquery = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
-        wevtutil epl Application /q:$applicationquery "$applicationlogfilename"
-    }
+    [String]$logname = GetSelectedLogName
+    [String]$query = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
 
-    ElseIf ($selectionmenuselection -eq '2' -and $timeframemenuselection -ne '5')
-    {
-        #Export the system log for the specific amount of time
-        [String]$systemlogfilename = "${PSScriptRoot}\" + "System_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
-        [String]$systemquery = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
-        wevtutil epl System /q:$systemquery "$systemlogfilename"
-    }
-    
-    ElseIf ($selectionmenuselection -eq '3' -and $timeframemenuselection -ne '5')
-    {
-        #Export the security log for the specific amount of time
-        [String]$securitylogfilename = "${PSScriptRoot}\" + "Security_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx"
-        [String]$securityquery = "*[System[TimeCreated[timediff(@SystemTime) <=" + [String]$totaltime + "]]]"
-        wevtutil epl Security /q:$securityquery "$securitylogfilename"
-    }
-
-    #Proceed to check if we're ready to compress
-    ReadyToZip
-}
-
-#Check if we are ready to zip the files
-function ReadyToZip
-{
-    #Check if the process is running
-    $check=Get-Process wevtutil -ErrorAction SilentlyContinue
-    if ($null -eq $check) 
-    {
-        #If not running, proceed to compress logs
-        CompressLogs
-    }
-    else 
-    {
-        #If still running, wait and then go back again
-        Start-Sleep -s 2
-        ReadyToZip
-    }
+    CreateExportFolder
+    ExportLog $logname ("${logname}_Last_" + [String]$howmuchtime + "_" + $unitoftime + ".evtx") $query
+    CompressLogs
 }
 
 #Compress the logs
@@ -386,8 +368,17 @@ function CompressLogs
 {
     #Time to compress what we exported
     Write-Host 'Compressing log files...'
-    Compress-Archive -Path "${PSScriptRoot}\*.evtx" -DestinationPath "${PSScriptRoot}\Windows_Event_Log_Export_$timestampformat.zip"  
-    Remove-Item "${PSScriptRoot}\*.evtx" -Force
+    try
+    {
+        Compress-Archive -Path "$exportfolder\*.evtx" -DestinationPath "$exportfolder.zip" -ErrorAction Stop
+    }
+    catch
+    {
+        FailScript "Could not create the archive: $($_.Exception.Message) The exported logs were kept in $exportfolder"
+    }
+
+    #Only clean up once the archive exists
+    Remove-Item -LiteralPath $exportfolder -Recurse -Force
 
     #Quit when finished
     quitscript
@@ -396,8 +387,6 @@ function CompressLogs
 #Quit the script
 function quitscript
 {
-    #Cleanup
-    #Clear-Host
     Write-Host 'Complete!'
     Exit
 }
@@ -432,4 +421,4 @@ ElseIf ((($param_evt_log -ge '1') -and ($param_evt_log -le '4')) -and ($param_ti
 }
 
 #Call the first menu
-EventLogSelectionMenu
+EventLogSelectionMenu

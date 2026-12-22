@@ -1,0 +1,44 @@
+BeforeAll { . (Join-Path $PSScriptRoot 'TestHelpers.ps1') }
+
+Describe 'Export safety' {
+    BeforeEach { $script:folder = Initialize-ToolFolder }
+    AfterEach { Remove-Item $folder -Recurse -Force }
+
+    It 'leaves existing .evtx files alone and out of the archive' {
+        Set-Content (Join-Path $folder 'mine.evtx') 'keep me'
+        Set-Content (Join-Path $folder 'Application_All.evtx') 'from an earlier run'
+        $run = Invoke-Tool $folder '-param_evt_log 1 -param_time_unit 5'
+        $run.ExitCode | Should -Be 0
+        $run.Entries | Should -Be @('Application_All.evtx')
+        Get-Content (Join-Path $folder 'mine.evtx') | Should -Be 'keep me'
+        Get-Content (Join-Path $folder 'Application_All.evtx') | Should -Be 'from an earlier run'
+    }
+
+    It 'removes its working folder after success' {
+        $null = Invoke-Tool $folder '-param_evt_log 4 -param_time_unit 5'
+        @(Get-ChildItem $folder | Where-Object { $_.PSIsContainer }).Count | Should -Be 0
+    }
+
+    It 'fails without an archive when an export fails' {
+        $run = Invoke-Tool $folder '-param_evt_log 4 -param_time_unit 5' -FailLog 'Security'
+        $run.ExitCode | Should -Be 1
+        $run.Output | Should -Match 'Could not export the Security log'
+        $run.Output | Should -Not -Match 'Complete!'
+        $run.Zips.Count | Should -Be 0
+        @(Get-ChildItem $folder | Where-Object { $_.PSIsContainer }).Count | Should -Be 0
+    }
+
+    It 'keeps the exported logs when compression fails' {
+        $run = Invoke-Tool $folder '-param_evt_log 1 -param_time_unit 5' -Setup 'function global:Compress-Archive { throw "disk full" }'
+        $run.ExitCode | Should -Be 1
+        $run.Output | Should -Match 'Could not create the archive'
+        @(Get-ChildItem $folder -Recurse -Filter 'Application_All.evtx').Count | Should -Be 1
+    }
+
+    It 'does not wait for wevtutil processes started by other programs' {
+        $setup = 'function global:Get-Process { "wevtutil" }; function global:Start-Sleep { [Environment]::Exit(98) }'
+        $run = Invoke-Tool $folder '-param_evt_log 1 -param_time_unit 5' -Setup $setup
+        $run.ExitCode | Should -Be 0
+        $run.Entries | Should -Be @('Application_All.evtx')
+    }
+}
