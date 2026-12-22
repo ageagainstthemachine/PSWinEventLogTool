@@ -1,0 +1,7 @@
+# Exported logs can hold sensitive data: never commit them
+*.evtx
+*.zip
+
+# Build and test output
+/dist/
+/TestResults*.xml
