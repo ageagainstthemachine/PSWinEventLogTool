@@ -18,7 +18,7 @@ if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 $name = "PSWinEventLogTool-$version"
 $staging = Join-Path $dist $name
 $null = New-Item -ItemType Directory -Path $staging
-foreach ($item in 'PSWinEventLogTool.ps1', 'Launch-PSWinEventLogTool.cmd', 'README.md', 'CHANGELOG.md', 'LICENSE', 'docs')
+foreach ($item in 'PSWinEventLogTool.ps1', 'Launch-PSWinEventLogTool.cmd', 'README.md', 'CHANGELOG.md', 'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'docs')
 {
     Copy-Item (Join-Path $root $item) $staging -Recurse
 }
