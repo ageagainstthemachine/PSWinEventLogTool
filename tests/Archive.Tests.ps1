@@ -68,12 +68,15 @@ Describe 'Archive name and summary' {
     It 'has the right event count, size and hash for a real log' {
         $run = Invoke-Tool $folder '-LogName Application -Last 30 -Unit Days' -Real
         $run.ExitCode | Should -Be 0
+        @(Get-ChildItem $folder | Where-Object { $_.PSIsContainer }).Count | Should -Be 0
         [IO.Compression.ZipFile]::ExtractToDirectory($run.Zips[0].FullName, "$folder\out")
         $log = $run.Summary.Logs[0]
         $file = Get-Item "$folder\out\$($log.File)"
         $log.SizeBytes | Should -Be $file.Length
         $log.Sha256 | Should -Be (Get-FileHash $file.FullName -Algorithm SHA256).Hash
         $log.Events | Should -BeGreaterThan 0
-        $log.Events | Should -Be @(Get-WinEvent -Path $file.FullName).Count
+        #Count in another process: on some systems, Get-WinEvent keeps the file open until its process ends
+        $count = & (Get-Process -Id $PID).Path -NoProfile -Command "@(Get-WinEvent -Path '$($file.FullName)').Count"
+        $log.Events | Should -Be $count
     }
 }
