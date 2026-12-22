@@ -8,7 +8,7 @@ Only the latest release gets security fixes.
 
 ## Handling exported logs
 
-Event logs can contain user names, computer names, IP addresses, command lines and sometimes passwords typed into the wrong field. Archives are **not encrypted**.
+Event logs can contain user names, computer names, IP addresses, command lines and sometimes passwords typed into the wrong field. The summary file adds the computer name and the account that ran the export. Archives are **not encrypted**.
 
 - Choose an `-OutputPath` that only the right people can read.
 - Send archives over a secure channel, and delete them when you're done.

@@ -77,8 +77,23 @@ exit `$LASTEXITCODE
         Output   = $output -join "`n"
         Calls    = $calls
         Zips     = $zips
-        Entries  = @($zips | ForEach-Object { Get-ZipEntryName $_.FullName })
+        #The exported logs. The summary file is in every archive, so it is returned separately.
+        Entries  = @($zips | ForEach-Object { Get-ZipEntryName $_.FullName } | Where-Object { $_ -ne 'Export_Summary.json' })
+        Summary  = $(if ($zips.Count -eq 1) { Get-ZipText $zips[0].FullName 'Export_Summary.json' | ConvertFrom-Json })
     }
+}
+
+function Get-ZipText
+{
+    param ([string] $Path, [string] $Entry)
+    $zip = [IO.Compression.ZipFile]::OpenRead($Path)
+    try
+    {
+        $reader = New-Object IO.StreamReader ($zip.GetEntry($Entry).Open())
+        $reader.ReadToEnd()
+        $reader.Dispose()
+    }
+    finally { $zip.Dispose() }
 }
 
 function Get-ZipEntryName

@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0]
+
+### Added
+
+- `-ContinueOnError` archives the logs that worked when others fail, and returns exit code 4. (#30)
+- Every archive has an `Export_Summary.json` file describing the machine, the selection and each log, with event counts and SHA-256 hashes. (#31)
+- `-IncludeComputerName` puts the computer's name in the archive's name. (#32)
+
 ## [1.0.0]
 
 The first numbered release. Earlier versions were only dated.
