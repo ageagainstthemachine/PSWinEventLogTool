@@ -24,6 +24,9 @@ jobs:
       - name: Lint
         shell: pwsh
         run: ./build/Invoke-Lint.ps1
+      - name: Check that a release can be built
+        shell: pwsh
+        run: ./build/Build-Release.ps1
 
   test:
     name: Test (${{ matrix.name }}, ${{ matrix.os }})
