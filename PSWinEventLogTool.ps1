@@ -10,19 +10,10 @@
 #$param_evt_log = which event log (follows the integers in the selection menu)
 #$param_time_unit = which time unit (follows the integers in the selection menu)
 #$param_time_how_much = how much of the specific time unit (except if all time was selected for $param_time_unit)
-param ([int] $param_evt_log, $param_time_unit, $param_time_how_much)
+param ([int] $param_evt_log, [int] $param_time_unit, [int] $param_time_how_much)
 
-#Date and time setup
-[String]$day = (get-date).day
-[String]$month = (get-date).month
-[String]$year = (get-date).year
-[String]$hour = (get-date).hour
-[String]$minute = (get-date).minute
-[String]$second = (get-date).second
-[String]$ms = (get-date).millisecond
-
-#Let's make a timestamp format
-[String]$timestampformat = $year + $month + $day + '-' + $hour + $minute + $second + $ms
+#Fixed-width timestamp, so archive names sort by date
+[String]$timestampformat = Get-Date -Format 'yyyyMMdd-HHmmssfff'
 
 #Everything this run exports goes in this folder, which then becomes the zip
 [String]$exportfolder = "${PSScriptRoot}\Windows_Event_Log_Export_$timestampformat"
@@ -175,28 +166,15 @@ function SpecificTimeSelection
         Write-Host '(In Weeks)'
     }
 
-    #User input prompt for the amount (how much time)
-    [int]$howmuchtime = Read-Host 'Please enter amount...'
-    
-    #If nothing was entered, go down this path
-    if ($null -eq $howmuchtime)
+    #User input prompt for the amount (how much time), until it is a whole number of 1 or more
+    [int]$howmuchtime = 0
+    while (-not [int]::TryParse((Read-Host 'Please enter amount...'), [ref]$howmuchtime) -or $howmuchtime -lt 1)
     {
-        #Warn user that there was no value entered
-        Write-Host 'No value entered!'
-
-        #Pause
-        Pause
-
-        #Return to menu
-        SpecificTimeSelection
+        Write-Host 'Please enter a whole number of 1 or more.'
     }
-    #Otherwise, proceed
-    else
-    {
-        #Move along to calculate the time differential
-        CalculateTimeDiff
-    }
-    
+
+    #Move along to calculate the time differential
+    CalculateTimeDiff
 }
 
 #Calculate the time differential
@@ -392,33 +370,37 @@ function quitscript
 }
 
 
-#bypass menus if a proper combo of parameters were passed along
-#if $param_evt_log was greater than or equal to 1 or less than or equal to 4, and $param_time_unit was greater than or equal to 1 or less than or equal to 4, and $param_time_how_much was greater than or equal to 1
-If ((($param_evt_log -ge '1') -and ($param_evt_log -le '4')) -and (($param_time_unit -ge '1') -and ($param_time_unit -le '4')) -and ($param_time_how_much -ge '1'))
+#With no parameters at all, use the menus
+If ($PSBoundParameters.Count -eq 0)
 {
-    #set three things via this path - the log selection, the time unit, and how much time to export
-    #set $selectionmenuselection from $param_evt_log
-    $selectionmenuselection = $param_evt_log
-    #set $timeframemenuselection from $param_time_unit
-    $timeframemenuselection = $param_time_unit
-    #set $howmuchtime from $param_time_how_much
-    $howmuchtime = $param_time_how_much
-
-    #skip ahead with the new stuff, just as we would via a menu walk-through
-    CalculateTimeDiff
+    EventLogSelectionMenu
 }
-#elseif $param_evt_log is greater than or equal to 1, and less than or equal to 4, and $param_time_unit is equal to 5 (all events in the selected log/all time equivalent)
-ElseIf ((($param_evt_log -ge '1') -and ($param_evt_log -le '4')) -and ($param_time_unit -eq '5'))
+
+#Otherwise this is an automated run: never open a menu, and stop if anything is missing or out of range
+If (($param_evt_log -lt 1) -or ($param_evt_log -gt 4))
 {
-    #set two things via this path - the log selection and the time unit, and how much time to export
-    #set $selectionmenuselection from $param_evt_log
-    $selectionmenuselection = $param_evt_log
-    #set $timeframemenuselection from $param_time_unit
-    $timeframemenuselection = $param_time_unit
-    
-    #skip ahead with the new stuff, just as we would via a menu walk-through
+    FailScript '-param_evt_log must be a number from 1 to 4.'
+}
+If (($param_time_unit -lt 1) -or ($param_time_unit -gt 5))
+{
+    FailScript '-param_time_unit must be a number from 1 to 5.'
+}
+If (($param_time_unit -ne 5) -and ($param_time_how_much -lt 1))
+{
+    FailScript '-param_time_how_much must be 1 or more, unless -param_time_unit is 5 (all time).'
+}
+
+#Set the same things the menus would, then carry on from there
+$selectionmenuselection = $param_evt_log
+$timeframemenuselection = $param_time_unit
+$howmuchtime = $param_time_how_much
+$unitoftime = @('Minutes', 'Hours', 'Days', 'Weeks', 'All Time')[$param_time_unit - 1]
+
+If ($param_time_unit -eq 5)
+{
     CheckOptionsToProceed
 }
-
-#Call the first menu
-EventLogSelectionMenu
+else
+{
+    CalculateTimeDiff
+}
