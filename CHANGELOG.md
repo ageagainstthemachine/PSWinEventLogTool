@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0]
+
+### Added
+
+- `-Preset Crash`, `Logons` or `PowerShell` picks the logs and event IDs for common investigations. (#33)
+- `-Csv` adds a CSV copy of each log, for spreadsheets. (#34)
+- The menus now offer presets, other logs, date ranges, level and event ID filters, and CSV copies. (#35)
+
+### Changed
+
+- The menus end with a screen that shows your choices, where you confirm the export. The number for exiting the first two menus is now 7.
+
 ## [1.1.0]
 
 ### Added

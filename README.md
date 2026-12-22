@@ -10,7 +10,7 @@ If a server crashed an hour ago, you can export just the last hour or two instea
 
 1. Download the zip from the [latest release](https://github.com/ageagainstthemachine/PSWinEventLogTool/releases/latest) and extract it to a local drive.
 2. Double-click `Launch-PSWinEventLogTool.cmd` and accept the administrator prompt.
-3. Choose a log and a time range.
+3. Choose a log and a time range, then **Export Now**.
 
 The archive, named like `Windows_Event_Log_Export_20260131-140000123.zip`, appears in the same folder.
 
@@ -24,6 +24,9 @@ From an elevated PowerShell:
 
 # Errors from the System log in the last week, saved to another folder
 .\PSWinEventLogTool.ps1 -LogName System -Last 1 -Unit Weeks -Level Critical,Error -OutputPath D:\Exports
+
+# Crashes, blue screens and restarts in the last day, with CSV copies for a spreadsheet
+.\PSWinEventLogTool.ps1 -Preset Crash -Last 1 -Unit Days -Csv
 
 # Logons and failed logons during one hour
 .\PSWinEventLogTool.ps1 -LogName Security -EventId 4624,4625 -StartTime "2026-01-31 14:00" -EndTime "2026-01-31 15:00"

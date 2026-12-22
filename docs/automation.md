@@ -10,7 +10,7 @@ With any selection parameter, the script never opens a menu. Invalid input fails
 | 1 | Invalid input, or a setup problem such as an output folder that can't be created | None |
 | 2 | A log could not be exported | None. If one of several logs fails, no archive is created, unless you use `-ContinueOnError`. |
 | 3 | The archive could not be created | The exported logs. The error message says where. |
-| 4 | With `-ContinueOnError`: some logs could not be exported | An archive with the others. `Export_Summary.json` in it says what failed and why. |
+| 4 | Something is missing: a log, with `-ContinueOnError`, or a CSV copy, with `-Csv` | An archive with everything else. `Export_Summary.json` in it says what failed and why. |
 
 ## From another PowerShell script
 

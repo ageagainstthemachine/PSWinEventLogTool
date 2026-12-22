@@ -46,7 +46,7 @@ Describe 'Exports' {
     }
 
     It 'exports through the menus' {
-        $run = Invoke-Tool $folder -Answers '1', '2', '3'
+        $run = Invoke-Tool $folder -Answers '1', '2', '3', '1'
         $run.Entries | Should -Be @('Application_Last_3_Hours.evtx')
     }
 }

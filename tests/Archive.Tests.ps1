@@ -8,7 +8,7 @@ Describe 'ContinueOnError' {
         $run = Invoke-Tool $folder '-LogName All -ContinueOnError' -FailLog 'Security'
         $run.ExitCode | Should -Be 4
         $run.Entries | Should -Be @('Application_All.evtx', 'System_All.evtx')
-        $run.Output | Should -Match 'WITHOUT these logs: Security'
+        $run.Output | Should -Match 'WITHOUT: the Security log'
         $run.Output | Should -Not -Match 'Complete!'
         $run.Output.Split("`n") | Should -Contain $run.Zips[0].FullName
         $security = $run.Summary.Logs | Where-Object { $_.Log -eq 'Security' }
@@ -28,7 +28,7 @@ Describe 'ContinueOnError' {
     }
 
     It 'still opens the menus on its own' {
-        $run = Invoke-Tool $folder '-ContinueOnError -IncludeComputerName' -Answers '4', '5' -FailLog 'System'
+        $run = Invoke-Tool $folder '-ContinueOnError -IncludeComputerName' -Answers '4', '5', '1' -FailLog 'System'
         $run.ExitCode | Should -Be 4
         $run.Entries.Count | Should -Be 2
     }
