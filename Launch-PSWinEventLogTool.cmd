@@ -1,6 +1,6 @@
 @echo off
 rem PowerShell Windows Event Log Export And Compression Tool Script Launcher
-rem https://julianmcconnell.com
+rem https://github.com/ageagainstthemachine/PSWinEventLogTool
 
 rem Asks for administrative privileges if needed, then runs the script.
 rem Any arguments are passed on, and the script's exit code is returned.
