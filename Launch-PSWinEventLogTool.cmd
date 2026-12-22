@@ -1,58 +1,41 @@
-echo off
+@echo off
 rem PowerShell Windows Event Log Export And Compression Tool Script Launcher
 rem https://julianmcconnell.com
-rem Version 20220827a
 
+rem Asks for administrative privileges if needed, then runs the script.
+rem Any arguments are passed on, and the script's exit code is returned.
 rem Please note this file must be run from a local drive, not a UNC path or network drive.
-
-rem Credit for auto-elevation goes to: https://gist.github.com/Flayed/cafed37bbdc4fb82081d98d87721fd1b#file-launchasadmin-cmd
 
 rem Credit for checking if the script is being run from a UNC path or network drive goes to: https://stackoverflow.com/questions/57703876/windows-10-how-can-i-determine-whether-a-batch-file-is-being-run-from-network-m
 
+setlocal
+set "LAUNCHER=%~f0"
+set LAUNCHER_ARGS=%*
+set "RESULT=1"
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+
 rem Check if we're running this from a UNC path (network share) or mapped network drive
-if "%~d0" == "\\" (
-    echo Batch file was started from a UNC path - "%~dp0". Please move to a local directory! This script will now exit.
-    pause
-    goto :EOF
-)
+if "%~d0" == "\\" goto network
 %SystemRoot%\System32\net.exe use | %SystemRoot%\System32\findstr.exe /I /L /C:" %~d0 " >nul
-if not errorlevel 1 (
-    echo Batch file was started from network drive %~d0. Please move to a local directory! This script will now exit.
-    pause
-    goto :EOF
-)
-echo Running batch file from local drive %~d0. Continuing...
+if not errorlevel 1 goto network
 
-rem Attempt to elevate if not elevated already
-:-------------------------------------
-REM  --> Check for permissions
-    IF "%PROCESSOR_ARCHITECTURE%" EQU "amd64" (
->nul 2>&1 "%SYSTEMROOT%\SysWOW64\cacls.exe" "%SYSTEMROOT%\SysWOW64\config\system"
-) ELSE (
->nul 2>&1 "%SYSTEMROOT%\system32\cacls.exe" "%SYSTEMROOT%\system32\config\system"
-)
+rem fltmc only works with administrative privileges
+%SystemRoot%\System32\fltmc.exe >nul 2>&1
+if not errorlevel 1 goto elevated
 
-REM --> If error flag set, we do not have admin
-if '%errorlevel%' NEQ '0' (
-    echo Requesting administrative privileges...
-    goto UACPrompt
-) else ( goto gotAdmin )
+echo Requesting administrative privileges...
+"%PS%" -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process $env:ComSpec -ArgumentList ('/c \"\"' + $env:LAUNCHER + '\" ' + $env:LAUNCHER_ARGS + '\"') -Verb RunAs -Wait -PassThru -ErrorAction Stop; exit $p.ExitCode } catch { Write-Host ('ERROR: ' + $_.Exception.Message); exit 1 }"
+exit /b %errorlevel%
 
-:UACPrompt
-    echo Set UAC = CreateObject^("Shell.Application"^) > "%temp%\getadmin.vbs"
-    set params= %*
-    echo UAC.ShellExecute "cmd.exe", "/c ""%~s0"" %params:"=""%", "", "runas", 1 >> "%temp%\getadmin.vbs"
+:elevated
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0PSWinEventLogTool.ps1" %*
+set "RESULT=%errorlevel%"
+goto done
 
-    "%temp%\getadmin.vbs"
-    del "%temp%\getadmin.vbs"
-    exit /B
+:network
+echo ERROR: this file was started from a network location. Please copy it to a local drive.
 
-:gotAdmin
-    pushd "%CD%"
-    CD /D "%~dp0"
-:-------------------------------------- 
-rem Continue...
-
-echo Launching PowerShell Windows Event Log Export And Compression Tool Script
-PowerShell -NoProfile -ExecutionPolicy Bypass -Command "& './PSWinEventLogTool.ps1'";
-pause
+:done
+rem Keep the window open for people, but never make an automated run wait
+if not defined LAUNCHER_ARGS pause
+exit /b %RESULT%
